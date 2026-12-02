@@ -36,11 +36,9 @@ jobs:
           echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
           git checkout -b "$BRANCH"
 
-          CONVERTED=0
-          FILES='${{ toJson(github.event.client_payload.files) }}'
-          echo "$FILES" | node -e "
+          node -e "
             const fs = require('fs');
-            const files = JSON.parse(fs.readFileSync('/dev/stdin', 'utf8'));
+            const files = JSON.parse(process.env.FILES_JSON);
             files.forEach((f, i) => {
               const path = '/tmp/deployment-' + i + '.yaml';
               fs.writeFileSync(path, f.content);
@@ -58,7 +56,6 @@ jobs:
             mkdir -p "models/$ORG"
             echo "$RECIPE" > "models/$ORG/$SLUG.yaml"
             echo "  → models/$ORG/$SLUG.yaml"
-            CONVERTED=$((CONVERTED + 1))
           done
 
           if git diff --quiet && [ -z "$(git ls-files --others --exclude-standard models/)" ]; then
@@ -66,6 +63,8 @@ jobs:
           else
             echo "count=1" >> "$GITHUB_OUTPUT"
           fi
+        env:
+          FILES_JSON: ${{ toJson(github.event.client_payload.files) }}
 
       - name: Create PR
         if: steps.convert.outputs.count != '0'
